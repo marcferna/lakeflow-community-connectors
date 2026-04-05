@@ -1,0 +1,81 @@
+# linear Community Connector Spec
+# This file defines the specification for the connector including
+# connection parameters and allowlist options.
+
+# ============================================================================
+# Display name (required for Databricks to show connection parameter prompts)
+# ============================================================================
+display_name: Linear
+
+# ============================================================================
+# Connection Parameters
+# These are provided when creating the Unity Catalog connection.
+# ============================================================================
+connection:
+  # ---------------------------------------------------------------------------
+  # Multiple Authentication Methods
+  # The user must choose ONE method and provide its required parameters.
+  # ---------------------------------------------------------------------------
+  auth_methods:
+    - name: api_key
+      description: >
+        Authenticate using a Personal API Key. Generate a key from Linear
+        workspace Settings > Security & access > Personal API keys.
+        This is the preferred method for a data connector.
+      parameters:
+        - name: api_key
+          type: string
+          required: true
+          secret: true
+          description: >
+            Personal API Key for Linear authentication. Retrieved from Linear
+            workspace Settings > Security & access > Personal API keys.
+            Format: lin_api_xxxxxxxxxxxx. Passed in the Authorization header
+            without a Bearer prefix.
+
+    - name: oauth
+      description: >
+        Authenticate using OAuth 2.0. Suitable for multi-user applications.
+        The connector stores client_id, client_secret, and refresh_token,
+        then exchanges them for a short-lived access token (24-hour validity)
+        at runtime. The connector does not run user-facing OAuth flows.
+      parameters:
+        - name: client_id
+          type: string
+          required: true
+          description: >
+            OAuth 2.0 client ID from Linear. Create an OAuth app via Linear
+            workspace Settings > Security & access > Webhooks & integrations.
+
+        - name: client_secret
+          type: string
+          required: true
+          secret: true
+          description: >
+            OAuth 2.0 client secret from Linear. Create an OAuth app via Linear
+            workspace Settings > Security & access > Webhooks & integrations.
+
+        - name: refresh_token
+          type: string
+          required: true
+          secret: true
+          description: >
+            Long-lived refresh token obtained via the OAuth authorization flow.
+            Used to obtain short-lived access tokens at runtime.
+
+  # OAuth 2.0 Authorization Code Flow configuration
+  oauth:
+    authorization_url: "https://linear.app/oauth/authorize"
+    token_url: "https://api.linear.app/oauth/token"
+    scopes: "read"
+    extra_auth_params:
+      redirect_uri: "http://localhost:8080/callback"
+
+# ============================================================================
+# External Options Allowlist
+# These table-specific options must be included in the externalOptionsAllowList
+# parameter of the UC connection to allow them to be passed through.
+# Use a comma-separated string of option names.
+# If no table-specific options are needed, set to empty string or omit.
+# ============================================================================
+external_options_allowlist: ""
