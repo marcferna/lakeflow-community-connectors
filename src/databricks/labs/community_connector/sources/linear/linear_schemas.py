@@ -15,8 +15,8 @@ from pyspark.sql.types import (
 GRAPHQL_ENDPOINT = "https://api.linear.app/graphql"
 OAUTH_TOKEN_URL = "https://api.linear.app/oauth/token"
 
-MAX_RETRIES = 3
-INITIAL_BACKOFF = 1.0
+MAX_RETRIES = 5
+INITIAL_BACKOFF = 2.0
 REQUEST_TIMEOUT = 30
 PAGE_SIZE = 50  # conservative default to stay within 10,000 complexity budget
 

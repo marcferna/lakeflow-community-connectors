@@ -140,8 +140,18 @@ class LinearLakeflowConnect(LakeflowConnect, SupportsPartitionedStream):
                         raise RuntimeError(f"GraphQL errors: {errors}")
                     return body
 
-            # Retriable: rate limited or server error
-            if resp.status_code in (429, 500, 502, 503) or (resp.status_code == 200):
+            # Retry on: rate limited, server error, or 400 complexity errors
+            # Linear returns 400 with "Query too complex" under load
+            retriable = resp.status_code in (429, 500, 502, 503) or (resp.status_code == 200)
+            if resp.status_code == 400:
+                try:
+                    err_body = resp.json()
+                    err_msgs = [e.get("message", "") for e in err_body.get("errors", [])]
+                    retriable = any("complex" in m.lower() or "rate" in m.lower() for m in err_msgs)
+                except Exception:
+                    pass
+
+            if retriable:
                 if attempt < MAX_RETRIES - 1:
                     time.sleep(backoff)
                     backoff *= 2
@@ -389,7 +399,7 @@ class LinearLakeflowConnect(LakeflowConnect, SupportsPartitionedStream):
             if start_offset == end_offset:
                 return []
 
-        window_seconds = int(table_options.get("window_seconds", "86400"))
+        window_seconds = int(table_options.get("window_seconds", "2592000"))  # 30 days
 
         # Determine time boundaries
         if start_offset and start_offset.get("cursor"):
