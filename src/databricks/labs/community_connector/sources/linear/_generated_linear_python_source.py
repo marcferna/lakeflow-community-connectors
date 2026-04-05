@@ -521,7 +521,13 @@ def register_lakeflow_source(spark):
     MAX_RETRIES = 3
     INITIAL_BACKOFF = 1.0
     REQUEST_TIMEOUT = 30
-    PAGE_SIZE = 100  # safe default; max is 250
+    PAGE_SIZE = 50  # conservative default to stay within 10,000 complexity budget
+
+    # Tables with high-complexity queries (nested connections) need smaller page sizes
+    TABLE_PAGE_SIZE = {
+        "projects": 25,  # teams, members, status sub-queries
+        "issues": 50,    # labels, state, assignee sub-queries
+    }
 
     SUPPORTED_TABLES = [
         "issues",
@@ -716,7 +722,6 @@ def register_lakeflow_source(spark):
             StructField("timezone", StringType(), nullable=True),
             StructField("private", BooleanType(), nullable=True),
             StructField("inviteHash", StringType(), nullable=True),
-            StructField("url", StringType(), nullable=True),
             StructField("createdAt", StringType(), nullable=True),
             StructField("updatedAt", StringType(), nullable=True),
             StructField("archivedAt", StringType(), nullable=True),
@@ -734,7 +739,6 @@ def register_lakeflow_source(spark):
             StructField("number", DoubleType(), nullable=True),
             StructField("name", StringType(), nullable=True),
             StructField("description", StringType(), nullable=True),
-            StructField("url", StringType(), nullable=True),
             StructField("progress", DoubleType(), nullable=True),
             StructField("startsAt", StringType(), nullable=True),
             StructField("endsAt", StringType(), nullable=True),
@@ -949,7 +953,6 @@ def register_lakeflow_source(spark):
         timezone
         private
         inviteHash
-        url
         createdAt
         updatedAt
         archivedAt
@@ -961,7 +964,6 @@ def register_lakeflow_source(spark):
         number
         name
         description
-        url
         progress
         startsAt
         endsAt
@@ -1172,7 +1174,6 @@ def register_lakeflow_source(spark):
             fields = TABLE_FIELDS[table_name]
 
             # Build filter clause
-            filter_parts = []
             variables: dict = {"first": page_size}
             var_declarations = ["$first: Int"]
 
@@ -1180,14 +1181,16 @@ def register_lakeflow_source(spark):
                 variables["after"] = cursor
                 var_declarations.append("$after: String")
 
+            # Combine updatedAt conditions into a single filter object
+            updated_at_parts = []
             if updated_after:
-                filter_parts.append(f'updatedAt: {{ gt: "{updated_after}" }}')
+                updated_at_parts.append(f'gt: "{updated_after}"')
             if updated_before:
-                filter_parts.append(f'updatedAt: {{ lte: "{updated_before}" }}')
+                updated_at_parts.append(f'lte: "{updated_before}"')
 
             filter_str = ""
-            if filter_parts:
-                filter_str = f", filter: {{ {', '.join(filter_parts)} }}"
+            if updated_at_parts:
+                filter_str = f", filter: {{ updatedAt: {{ {', '.join(updated_at_parts)} }} }}"
 
             after_str = ", after: $after" if cursor else ""
             var_decl_str = ", ".join(var_declarations)
@@ -1283,7 +1286,8 @@ def register_lakeflow_source(spark):
                 return iter([]), start_offset
 
             max_records = int(table_options.get("max_records_per_batch", "500"))
-            page_size = int(table_options.get("page_size", str(PAGE_SIZE)))
+            default_page = TABLE_PAGE_SIZE.get(table_name, PAGE_SIZE)
+            page_size = int(table_options.get("page_size", str(default_page)))
             lookback_seconds = int(table_options.get("lookback_seconds", "1800"))
 
             # Apply lookback only on first read of the trigger
@@ -1436,7 +1440,8 @@ def register_lakeflow_source(spark):
 
             updated_after = partition.get("updated_after")
             updated_before = partition.get("updated_before")
-            page_size = int(table_options.get("page_size", str(PAGE_SIZE)))
+            default_page = TABLE_PAGE_SIZE.get(table_name, PAGE_SIZE)
+            page_size = int(table_options.get("page_size", str(default_page)))
             max_records = int(table_options.get("max_records_per_batch", "5000"))
 
             records = self._fetch_all_pages(
