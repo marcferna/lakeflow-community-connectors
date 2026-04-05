@@ -30,6 +30,7 @@ from databricks.labs.community_connector.sources.linear.linear_schemas import (
     SUPPORTED_TABLES,
     TABLE_FIELDS,
     TABLE_METADATA,
+    TABLE_PAGE_SIZE,
     TABLE_SCHEMAS,
 )
 
@@ -171,7 +172,6 @@ class LinearLakeflowConnect(LakeflowConnect, SupportsPartitionedStream):
         fields = TABLE_FIELDS[table_name]
 
         # Build filter clause
-        filter_parts = []
         variables: dict = {"first": page_size}
         var_declarations = ["$first: Int"]
 
@@ -179,14 +179,16 @@ class LinearLakeflowConnect(LakeflowConnect, SupportsPartitionedStream):
             variables["after"] = cursor
             var_declarations.append("$after: String")
 
+        # Combine updatedAt conditions into a single filter object
+        updated_at_parts = []
         if updated_after:
-            filter_parts.append(f'updatedAt: {{ gt: "{updated_after}" }}')
+            updated_at_parts.append(f'gt: "{updated_after}"')
         if updated_before:
-            filter_parts.append(f'updatedAt: {{ lte: "{updated_before}" }}')
+            updated_at_parts.append(f'lte: "{updated_before}"')
 
         filter_str = ""
-        if filter_parts:
-            filter_str = f", filter: {{ {', '.join(filter_parts)} }}"
+        if updated_at_parts:
+            filter_str = f", filter: {{ updatedAt: {{ {', '.join(updated_at_parts)} }} }}"
 
         after_str = ", after: $after" if cursor else ""
         var_decl_str = ", ".join(var_declarations)
@@ -282,7 +284,8 @@ class LinearLakeflowConnect(LakeflowConnect, SupportsPartitionedStream):
             return iter([]), start_offset
 
         max_records = int(table_options.get("max_records_per_batch", "500"))
-        page_size = int(table_options.get("page_size", str(PAGE_SIZE)))
+        default_page = TABLE_PAGE_SIZE.get(table_name, PAGE_SIZE)
+        page_size = int(table_options.get("page_size", str(default_page)))
         lookback_seconds = int(table_options.get("lookback_seconds", "1800"))
 
         # Apply lookback only on first read of the trigger
@@ -435,7 +438,8 @@ class LinearLakeflowConnect(LakeflowConnect, SupportsPartitionedStream):
 
         updated_after = partition.get("updated_after")
         updated_before = partition.get("updated_before")
-        page_size = int(table_options.get("page_size", str(PAGE_SIZE)))
+        default_page = TABLE_PAGE_SIZE.get(table_name, PAGE_SIZE)
+        page_size = int(table_options.get("page_size", str(default_page)))
         max_records = int(table_options.get("max_records_per_batch", "5000"))
 
         records = self._fetch_all_pages(

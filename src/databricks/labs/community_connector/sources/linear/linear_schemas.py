@@ -18,7 +18,13 @@ OAUTH_TOKEN_URL = "https://api.linear.app/oauth/token"
 MAX_RETRIES = 3
 INITIAL_BACKOFF = 1.0
 REQUEST_TIMEOUT = 30
-PAGE_SIZE = 100  # safe default; max is 250
+PAGE_SIZE = 50  # conservative default to stay within 10,000 complexity budget
+
+# Tables with high-complexity queries (nested connections) need smaller page sizes
+TABLE_PAGE_SIZE = {
+    "projects": 25,  # teams, members, status sub-queries
+    "issues": 50,    # labels, state, assignee sub-queries
+}
 
 SUPPORTED_TABLES = [
     "issues",
@@ -213,7 +219,6 @@ TEAMS_SCHEMA = StructType(
         StructField("timezone", StringType(), nullable=True),
         StructField("private", BooleanType(), nullable=True),
         StructField("inviteHash", StringType(), nullable=True),
-        StructField("url", StringType(), nullable=True),
         StructField("createdAt", StringType(), nullable=True),
         StructField("updatedAt", StringType(), nullable=True),
         StructField("archivedAt", StringType(), nullable=True),
@@ -231,7 +236,6 @@ CYCLES_SCHEMA = StructType(
         StructField("number", DoubleType(), nullable=True),
         StructField("name", StringType(), nullable=True),
         StructField("description", StringType(), nullable=True),
-        StructField("url", StringType(), nullable=True),
         StructField("progress", DoubleType(), nullable=True),
         StructField("startsAt", StringType(), nullable=True),
         StructField("endsAt", StringType(), nullable=True),
@@ -446,7 +450,6 @@ TEAMS_FIELDS = """
     timezone
     private
     inviteHash
-    url
     createdAt
     updatedAt
     archivedAt
@@ -458,7 +461,6 @@ CYCLES_FIELDS = """
     number
     name
     description
-    url
     progress
     startsAt
     endsAt
