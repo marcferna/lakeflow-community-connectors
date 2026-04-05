@@ -75,7 +75,14 @@ connection:
 # External Options Allowlist
 # These table-specific options must be included in the externalOptionsAllowList
 # parameter of the UC connection to allow them to be passed through.
-# Use a comma-separated string of option names.
-# If no table-specific options are needed, set to empty string or omit.
+#
+# Supported options:
+#   - page_size: Page size for paginated queries (default varies by table:
+#                25 for projects, 50 for issues, 50 for others)
+#   - max_records_per_batch: Maximum records per batch read
+#                            (default 500 for read_table, 5000 for read_partition)
+#   - window_seconds: Time window in seconds for partitions (default 86400)
+#   - lookback_seconds: Lookback window in seconds for CDC (default 1800)
+#   - start_timestamp: Initial timestamp for full sync (default 2020-01-01T00:00:00.000Z)
 # ============================================================================
-external_options_allowlist: ""
+external_options_allowlist: "page_size,max_records_per_batch,window_seconds,lookback_seconds,start_timestamp"
