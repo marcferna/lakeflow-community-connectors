@@ -412,7 +412,7 @@ ISSUES_FIELDS = """
     team { id name key }
     project { id name }
     cycle { id number name }
-    labels { nodes { id name color } }
+    labels(first: 10) { nodes { id name color } }
     parent { id identifier title }
 """
 
@@ -435,8 +435,8 @@ PROJECTS_FIELDS = """
     canceledAt
     state
     lead { id name email }
-    teams { nodes { id name } }
-    members { nodes { id name } }
+    teams(first: 10) { nodes { id name } }
+    members(first: 10) { nodes { id name } }
     status { id name type color }
 """
 
@@ -453,7 +453,7 @@ TEAMS_FIELDS = """
     createdAt
     updatedAt
     archivedAt
-    members { nodes { id name email } }
+    members(first: 10) { nodes { id name email } }
 """
 
 CYCLES_FIELDS = """
@@ -516,7 +516,7 @@ LABELS_FIELDS = """
     team { id name key }
     creator { id name email }
     parent { id name }
-    children { nodes { id name color } }
+    children(first: 10) { nodes { id name color } }
 """
 
 TABLE_FIELDS = {

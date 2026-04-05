@@ -161,11 +161,22 @@ class LinearLakeflowConnect(LakeflowConnect, SupportsPartitionedStream):
             resp.raise_for_status()
 
         if last_resp is not None:
-            body = last_resp.json() if last_resp.status_code == 200 else {}
+            try:
+                body = last_resp.json()
+            except Exception:
+                body = {}
             errors = body.get("errors", [])
             if errors:
                 raise RuntimeError(f"GraphQL errors after retries: {errors}")
-            last_resp.raise_for_status()
+            # Include response body in error for debugging
+            try:
+                detail = last_resp.text[:500]
+            except Exception:
+                detail = ""
+            raise RuntimeError(
+                f"GraphQL request failed after {MAX_RETRIES} retries: "
+                f"HTTP {last_resp.status_code} - {detail}"
+            )
 
         raise RuntimeError("GraphQL request failed after retries")
 
